@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebPeek Studio — Remote Website Screenshot Preview</title>
+    <link rel="icon" type="image/svg+xml" href="logo/web-screenshot-logo.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        :root {
+            --bg-page: #f8fafc;
+            --bg-surface: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --bg-header: rgba(248, 250, 252, 0.84);
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: rgba(15, 23, 42, 0.1);
+            --accent-primary: #3b82f6;
+            --accent-secondary: #0ea5e9;
+            --shadow-card: 0 20px 45px -24px rgba(15, 23, 42, 0.16);
+        }
+        html.dark {
+            --bg-page: #020617;
+            --bg-surface: #0b1120;
+            --bg-subtle: #0f172a;
+            --bg-header: rgba(2, 6, 23, 0.82);
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: rgba(148, 163, 184, 0.14);
+            --accent-primary: #3b82f6;
+            --accent-secondary: #38bdf8;
+            --shadow-card: 0 24px 56px -28px rgba(0, 0, 0, 0.78);
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-page);
+            background-image: radial-gradient(70% 45% at 50% 0%, rgba(59, 130, 246, 0.11), transparent 72%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 220ms ease, color 220ms ease;
+        }
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        .studio-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: var(--bg-header);
+            backdrop-filter: blur(20px) saturate(1.4);
+            -webkit-backdrop-filter: blur(20px) saturate(1.4);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .brand-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #3b82f6, #0ea5e9, #22d3ee);
+            padding: 1.5px;
+            box-shadow: 0 8px 20px -8px rgba(59, 130, 246, 0.55);
+            flex-shrink: 0;
+        }
+        .brand-badge-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 10.5px;
+            background: #020617;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .studio-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            box-shadow: var(--shadow-card);
+            transition: background-color 220ms ease, border-color 220ms ease;
+        }
+        .url-input {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 12px;
+            transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+        }
+        .url-input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+        }
+        .url-input::placeholder { color: var(--text-muted); }
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: #ffffff;
+            border-radius: 12px;
+            padding: 0.78rem 1.35rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 24px -10px rgba(37, 99, 235, 0.65);
+            transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease, opacity 180ms ease;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn-primary:active:not(:disabled) { transform: scale(0.985); }
+        .btn-primary:disabled { opacity: 0.52; cursor: not-allowed; box-shadow: none; }
+        .btn-secondary {
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 0.72rem 1.25rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease, opacity 180ms ease;
+            cursor: pointer;
+        }
+        .btn-secondary:hover:not(:disabled) { border-color: rgba(59, 130, 246, 0.45); transform: translateY(-1px); }
+        .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+        .preview-shell {
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-subtle);
+            overflow: hidden;
+        }
+        .preview-chrome {
+            height: 36px;
+            padding: 0 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-surface);
+        }
+        .screenshot-display {
+            width: 100%;
+            min-height: 340px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            padding: 1rem;
+        }
+        .screenshot-display img {
+            width: 100%;
+            height: auto;
+            max-height: 520px;
+            object-fit: contain;
+            display: block;
+            border-radius: 8px;
+            box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+        }
+        .screenshot-placeholder {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+            flex-shrink: 0;
+        }
+        .modal-overlay {
+            background-color: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+        .modal-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            box-shadow: 0 24px 64px -20px rgba(0, 0, 0, 0.7);
+        }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .spinner { animation: spin 1s linear infinite; }
+        .fullscreen-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(2, 6, 23, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            cursor: grab;
+        }
+        .fullscreen-overlay img {
+            max-width: 95%;
+            max-height: 95%;
+            object-fit: contain;
+            transform-origin: 0 0;
+            transition: transform 0.1s ease-out;
+            cursor: grab;
+            border-radius: 10px;
+        }
+        .fullscreen-controls {
+            position: fixed;
+            top: 1.25rem;
+            right: 1.25rem;
+            display: flex;
+            gap: 0.5rem;
+            z-index: 1001;
+        }
+        .fullscreen-control-btn {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #f8fafc;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 180ms ease, border-color 180ms ease;
+        }
+        .fullscreen-control-btn:hover { background: rgba(59, 130, 246, 0.3); border-color: rgba(96, 165, 250, 0.55); }
+        a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+    </style>
+</head>
+<body>
+    <header class="studio-header">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="brand-badge">
+                    <div class="brand-badge-inner">
+                        <svg class="w-5 h-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <rect x="2" y="3" width="20" height="14" rx="2"/>
+                            <path stroke-linecap="round" d="M8 21h8M12 17v4"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight truncate">WebPeek Studio</h1>
+                        <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-sky-400 border border-blue-500/30">THIRD-PARTY PREVIEW</span>
+                    </div>
+                    <p class="text-xs text-[var(--text-muted)] hidden sm:block truncate">Generate a remote screenshot without opening the page in your browser</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="https://webnirugerto.netlify.app/" target="_blank" rel="noreferrer" class="btn-secondary !py-1.5 !px-3 text-xs sm:text-sm !rounded-lg">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    <span>Portfolio</span>
+                </a>
+                <button id="theme-toggle" class="btn-secondary !p-2 !rounded-lg" aria-label="Toggle theme">
+                    <i data-lucide="moon" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-container" class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col gap-6">
+        <section id="main-card" class="studio-card p-5 sm:p-7 flex flex-col gap-5">
+            <div>
+                <h2 class="text-lg sm:text-xl font-bold tracking-tight">Capture Website Preview</h2>
+                <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">Preview public pages using remote screenshot services.</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <label class="sr-only" for="url-input">Website URL</label>
+                    <i data-lucide="link" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]"></i>
+                    <input type="text" id="url-input" class="url-input w-full pl-10 pr-10 py-3 text-sm sm:text-base" placeholder="https://example.com" maxlength="2048">
+                    <button type="button" id="clear-url-button" title="Clear search" aria-label="Clear URL" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                    <div style="position:absolute;left:-9999px;top:-9999px;opacity:0;pointer-events:none;" aria-hidden="true">
+                        <label for="hp-website-confirm">Leave this field empty</label>
+                        <input type="text" id="hp-website-confirm" name="website_confirm" tabindex="-1" autocomplete="off" value="">
+                    </div>
+                </div>
+                <button id="generate-button" class="btn-primary text-sm">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    <span id="generate-button-text">GENERATE SCREENSHOT</span>
+                </button>
+            </div>
+            <p role="note" class="text-xs text-amber-500">Your URL is sent to Microlink and may be sent to Thum.io if Microlink fails. Only submit public URLs you are authorized to preview; do not include credentials or private link tokens.</p>
+
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-muted)] pt-1">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>No direct visit required</span>
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>High-res PNG output</span>
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="hard-drive" class="w-3.5 h-3.5 text-indigo-400"></i>Cached locally across refreshes</span>
+            </div>
+
+            <div class="preview-shell">
+                <div class="preview-chrome">
+                    <div class="flex items-center gap-1.5" aria-hidden="true">
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-500/40"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-500/40"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-500/40"></span>
+                    </div>
+                    <span class="text-[11px] font-mono text-[var(--text-muted)]">PREVIEW VIEWPORT</span>
+                    <div class="w-10"></div>
+                </div>
+                <div id="screenshot-display" class="screenshot-display">
+                    <div class="screenshot-placeholder flex flex-col items-center gap-2.5 py-8">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-sky-400">
+                            <i data-lucide="monitor" class="w-6 h-6"></i>
+                        </div>
+                        <p class="font-medium text-[var(--text-secondary)]">Screenshot will appear here</p>
+                        <p class="text-xs text-[var(--text-muted)]">Enter a URL above and click Generate Screenshot</p>
+                    </div>
+                    <button id="fullscreen-button" class="absolute bottom-3 right-3 bg-slate-900/85 hover:bg-blue-600 text-white p-2.5 rounded-xl border border-slate-600/40 transition-colors hidden" aria-label="View fullscreen">
+                        <i data-lucide="maximize" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                <button id="download-button" class="btn-secondary text-sm w-full sm:w-auto" disabled>
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>DOWNLOAD IMAGE</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-[var(--border-color)] py-5 text-center text-xs text-[var(--text-muted)]">
+        <div class="max-w-4xl mx-auto px-4 flex items-center justify-center gap-2">
+            <span>WebPeek Studio — Remote Website Screenshot Preview</span>
+            <span>&middot;</span>
+            <a href="https://webnirugerto.netlify.app/" target="_blank" rel="noreferrer" class="hover:text-sky-400 transition-colors inline-flex items-center gap-1">
+                <span>Ru ger</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            </a>
+        </div>
+    </footer>
+
+    <div id="progress-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-sm p-7 text-center space-y-4">
+            <div class="w-14 h-14 text-sky-400 mx-auto">
+                <i data-lucide="loader" class="w-full h-full spinner"></i>
+            </div>
+            <h2 class="text-xl font-bold">Capturing Screenshot...</h2>
+            <p class="text-sm text-[var(--text-muted)]">Rendering a safe preview of the target page.</p>
+        </div>
+    </div>
+
+    <div id="custom-alert-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-sm p-7 text-center space-y-4 relative">
+            <h3 id="custom-alert-title" class="text-lg font-bold">Alert</h3>
+            <p id="custom-alert-message" class="text-sm text-[var(--text-muted)]"></p>
+            <button id="custom-alert-ok-btn" class="btn-primary w-full text-sm">OK</button>
+        </div>
+    </div>
+
+    <div id="fullscreen-overlay" class="fullscreen-overlay hidden">
+        <div class="fullscreen-controls">
+            <button id="zoom-in-btn" class="fullscreen-control-btn" aria-label="Zoom in"><i data-lucide="zoom-in" class="w-5 h-5"></i></button>
+            <button id="zoom-out-btn" class="fullscreen-control-btn" aria-label="Zoom out"><i data-lucide="zoom-out" class="w-5 h-5"></i></button>
+            <button id="close-fullscreen-btn" class="fullscreen-control-btn" aria-label="Close fullscreen"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <img id="fullscreen-image" src="" alt="Full screen screenshot">
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const DOMElements = {
+                html: document.documentElement,
+                urlInput: document.getElementById('url-input'),
+                clearUrlButton: document.getElementById('clear-url-button'),
+                honeypotInput: document.getElementById('hp-website-confirm'),
+                generateButton: document.getElementById('generate-button'),
+                generateButtonText: document.getElementById('generate-button-text'),
+                screenshotDisplay: document.getElementById('screenshot-display'),
+                downloadButton: document.getElementById('download-button'),
+                serviceStatus: document.getElementById('service-status'),
+                themeToggle: document.getElementById('theme-toggle'),
+                progressModal: document.getElementById('progress-modal'),
+                customAlertModal: document.getElementById('custom-alert-modal'),
+                customAlertTitle: document.getElementById('custom-alert-title'),
+                customAlertMessage: document.getElementById('custom-alert-message'),
+                customAlertOkBtn: document.getElementById('custom-alert-ok-btn'),
+                fullscreenButton: document.getElementById('fullscreen-button'),
+                fullscreenOverlay: document.getElementById('fullscreen-overlay'),
+                fullscreenImage: document.getElementById('fullscreen-image'),
+                zoomInBtn: document.getElementById('zoom-in-btn'),
+                zoomOutBtn: document.getElementById('zoom-out-btn'),
+                closeFullscreenBtn: document.getElementById('close-fullscreen-btn'),
+            };
+
+            // Anti-spam & abuse prevention parameters
+            const ANTI_SPAM_CONFIG = {
+                COOLDOWN_MS: 10000,               // 10s cooldown between requests
+                RATE_LIMIT_WINDOW_MS: 300000,     // 5-minute sliding window
+                MAX_REQUESTS_PER_WINDOW: 8,       // Max 8 requests per 5 minutes
+                DUPLICATE_COOLDOWN_MS: 30000,     // 30s before re-capturing the exact same URL
+                MAX_URL_LENGTH: 2048,             // Max allowed URL length
+                MIN_INTERACTION_MS: 800,          // Minimum time after page load before submitting
+                ALLOWED_PROTOCOLS: ['http:', 'https:'],
+                BLOCKED_HOSTNAMES: ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'],
+                PRIVATE_IP_PATTERNS: [
+                    /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
+                    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
+                    /^169\.254\.\d{1,3}\.\d{1,3}$/,
+                    /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/,
+                    /^192\.168\.\d{1,3}\.\d{1,3}$/,
+                ],
+            };
+
+            const PAGE_LOAD_TIME = Date.now();
+            let cooldownIntervalId = null;
+
+            let AppState = {
+                isGenerating: false,
+                theme: 'dark',
+                lastUrl: '',
+                lastScreenshotUrl: null,
+                zoomLevel: 1,
+                isDragging: false,
+                startX: 0,
+                startY: 0,
+                currentX: 0,
+                currentY: 0,
+            };
+
+            const sounds = {
+                click: new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 2, envelope: { attack: 0.001, decay: 0.1, sustain: 0 }, volume: -15 }).toDestination(),
+                generate: new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }, volume: -10 }).toDestination(),
+                success: new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 }, volume: -10 }).toDestination(),
+                error: new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0 }, volume: -15 }).toDestination(),
+            };
+            
+            function showAlert(message, title = 'Alert') {
+                DOMElements.customAlertTitle.textContent = title;
+                DOMElements.customAlertMessage.textContent = message;
+                openModal(DOMElements.customAlertModal);
+            }
+
+            function openModal(modalElement) {
+                modalElement.classList.remove('hidden');
+                modalElement.classList.add('flex');
+            }
+
+            function closeModal(modalElement) {
+                modalElement.classList.add('hidden');
+                modalElement.classList.remove('flex');
+            }
+
+            function loadAppState() {
+                try {
+                    const savedState = localStorage.getItem('screenshotServiceState');
+                    if (savedState) {
+                        const parsedState = JSON.parse(savedState);
+                        AppState.theme = parsedState.theme || 'dark';
+                        AppState.lastUrl = parsedState.lastUrl || '';
+                    }
+                } catch (e) {
+                    console.warn('Could not load saved state:', e);
+                }
+            }
+
+            function saveAppState() {
+                try {
+                    localStorage.setItem('screenshotServiceState', JSON.stringify({
+                        theme: AppState.theme,
+                        lastUrl: AppState.lastUrl,
+                    }));
+                } catch (e) {
+                    console.warn('Could not save app state:', e);
+                }
+            }
+
+            // IndexedDB helpers for persisting the last screenshot blob across refreshes
+            function openScreenshotDB() {
+                return new Promise((resolve, reject) => {
+                    if (!window.indexedDB) {
+                        reject(new Error('IndexedDB not supported'));
+                        return;
+                    }
+                    const request = indexedDB.open('ScreenshotToolCache', 1);
+                    request.onupgradeneeded = (event) => {
+                        const db = event.target.result;
+                        if (!db.objectStoreNames.contains('screenshots')) {
+                            db.createObjectStore('screenshots');
+                        }
+                    };
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+            }
+
+            async function saveCachedScreenshot(url, blob) {
+                try {
+                    const db = await openScreenshotDB();
+                    await new Promise((resolve, reject) => {
+                        const tx = db.transaction('screenshots', 'readwrite');
+                        tx.objectStore('screenshots').put({ url, blob, savedAt: Date.now() }, 'latest');
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => reject(tx.error);
+                    });
+                } catch (e) {
+                    console.warn('Could not cache screenshot in IndexedDB:', e);
+                }
+            }
+
+            async function loadCachedScreenshot() {
+                try {
+                    const db = await openScreenshotDB();
+                    return await new Promise((resolve, reject) => {
+                        const tx = db.transaction('screenshots', 'readonly');
+                        const req = tx.objectStore('screenshots').get('latest');
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => reject(req.error);
+                    });
+                } catch (e) {
+                    console.warn('Could not load cached screenshot:', e);
+                    return null;
+                }
+            }
+
+            async function clearCachedScreenshot() {
+                try {
+                    const db = await openScreenshotDB();
+                    await new Promise((resolve, reject) => {
+                        const tx = db.transaction('screenshots', 'readwrite');
+                        tx.objectStore('screenshots').delete('latest');
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => reject(tx.error);
+                    });
+                } catch (e) {
+                    console.warn('Could not clear cached screenshot:', e);
+                }
+            }
+
+            function syncUrlQueryParam(urlValue) {
+                try {
+                    const current = new URL(window.location.href);
+                    if (urlValue) {
+                        current.searchParams.set('url', urlValue);
+                    } else {
+                        current.searchParams.delete('url');
+                    }
+                    window.history.replaceState({}, '', current.toString());
+                } catch (e) {
+                    console.warn('Could not update URL query param:', e);
+                }
+            }
+
+            function updateClearButtonVisibility() {
+                if (DOMElements.urlInput.value.trim().length > 0) {
+                    DOMElements.clearUrlButton.classList.remove('hidden');
+                } else {
+                    DOMElements.clearUrlButton.classList.add('hidden');
+                }
+            }
+
+            // Anti-spam state persistence
+            function loadAntiSpamState() {
+                try {
+                    const raw = localStorage.getItem('screenshotAntiSpamState');
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        return {
+                            timestamps: Array.isArray(parsed.timestamps) ? parsed.timestamps : [],
+                            lastRequestTime: typeof parsed.lastRequestTime === 'number' ? parsed.lastRequestTime : 0,
+                            lastRequestedUrl: typeof parsed.lastRequestedUrl === 'string' ? parsed.lastRequestedUrl : '',
+                        };
+                    }
+                } catch (e) {}
+                return { timestamps: [], lastRequestTime: 0, lastRequestedUrl: '' };
+            }
+
+            function saveAntiSpamState(state) {
+                try {
+                    localStorage.setItem('screenshotAntiSpamState', JSON.stringify(state));
+                } catch (e) {}
+            }
+
+            function getPrunedAntiSpamState() {
+                const state = loadAntiSpamState();
+                const cutoff = Date.now() - ANTI_SPAM_CONFIG.RATE_LIMIT_WINDOW_MS;
+                state.timestamps = state.timestamps.filter((ts) => typeof ts === 'number' && ts > cutoff);
+                return state;
+            }
+
+            function updateStatusMessage() {
+                if (!DOMElements.serviceStatus || AppState.isGenerating) return;
+            }
+
+            function startCooldownTimer() {
+                if (cooldownIntervalId) {
+                    clearInterval(cooldownIntervalId);
+                    cooldownIntervalId = null;
+                }
+
+                const tick = () => {
+                    if (AppState.isGenerating) return;
+                    const state = loadAntiSpamState();
+                    const remainingMs = (state.lastRequestTime + ANTI_SPAM_CONFIG.COOLDOWN_MS) - Date.now();
+                    if (remainingMs > 0) {
+                        const secs = Math.ceil(remainingMs / 1000);
+                        DOMElements.generateButton.disabled = true;
+                        DOMElements.generateButtonText.textContent = `WAIT ${secs}s...`;
+                        updateStatusMessage();
+                    } else {
+                        clearInterval(cooldownIntervalId);
+                        cooldownIntervalId = null;
+                        DOMElements.generateButton.disabled = false;
+                        DOMElements.generateButtonText.textContent = 'GENERATE SCREENSHOT';
+                        updateStatusMessage();
+                    }
+                };
+
+                tick();
+                const state = loadAntiSpamState();
+                if ((state.lastRequestTime + ANTI_SPAM_CONFIG.COOLDOWN_MS) > Date.now()) {
+                    cooldownIntervalId = setInterval(tick, 250);
+                }
+            }
+
+            function validateUrlForAbuse(rawUrl) {
+                if (rawUrl.length > ANTI_SPAM_CONFIG.MAX_URL_LENGTH) {
+                    return { ok: false, message: `URL is too long (max ${ANTI_SPAM_CONFIG.MAX_URL_LENGTH} characters).` };
+                }
+                if (/\s/.test(rawUrl)) {
+                    return { ok: false, message: 'URL must not contain spaces.' };
+                }
+
+                const normalizedUrl = normalizeUrl(rawUrl);
+                let parsed;
+                try {
+                    parsed = new URL(normalizedUrl);
+                } catch (e) {
+                    return { ok: false, message: 'Please enter a valid website URL (e.g. https://example.com).' };
+                }
+
+                if (!ANTI_SPAM_CONFIG.ALLOWED_PROTOCOLS.includes(parsed.protocol)) {
+                    return { ok: false, message: 'Only http:// and https:// URLs are allowed.' };
+                }
+
+                const hostname = parsed.hostname.toLowerCase();
+                if (!hostname || (!hostname.includes('.') && !hostname.includes(':'))) {
+                    return { ok: false, message: 'Please enter a valid public domain name.' };
+                }
+                if (
+                    ANTI_SPAM_CONFIG.BLOCKED_HOSTNAMES.includes(hostname) ||
+                    hostname.endsWith('.local') ||
+                    hostname.endsWith('.internal') ||
+                    ANTI_SPAM_CONFIG.PRIVATE_IP_PATTERNS.some((pattern) => pattern.test(hostname))
+                ) {
+                    return { ok: false, message: 'Local or private network addresses are blocked for security.' };
+                }
+
+                return { ok: true, normalizedUrl: parsed.toString() };
+            }
+
+            function checkAntiSpam(normalizedUrl) {
+                if (DOMElements.honeypotInput && DOMElements.honeypotInput.value.trim() !== '') {
+                    return { ok: false, title: 'Request Blocked', message: 'Automated spam submission detected.' };
+                }
+
+                if (Date.now() - PAGE_LOAD_TIME < ANTI_SPAM_CONFIG.MIN_INTERACTION_MS) {
+                    return { ok: false, title: 'Slow Down', message: 'Please wait a moment before generating a screenshot.' };
+                }
+
+                const state = getPrunedAntiSpamState();
+                const now = Date.now();
+
+                const cooldownLeft = (state.lastRequestTime + ANTI_SPAM_CONFIG.COOLDOWN_MS) - now;
+                if (cooldownLeft > 0) {
+                    startCooldownTimer();
+                    return {
+                        ok: false,
+                        title: 'Cooldown Active',
+                        message: `Please wait ${Math.ceil(cooldownLeft / 1000)} seconds before requesting another screenshot.`,
+                    };
+                }
+
+                if (state.timestamps.length >= ANTI_SPAM_CONFIG.MAX_REQUESTS_PER_WINDOW) {
+                    const oldest = state.timestamps[0];
+                    const waitSeconds = Math.ceil((oldest + ANTI_SPAM_CONFIG.RATE_LIMIT_WINDOW_MS - now) / 1000);
+                    const waitLabel = waitSeconds >= 60 ? `${Math.ceil(waitSeconds / 60)} minute(s)` : `${waitSeconds} second(s)`;
+                    return {
+                        ok: false,
+                        title: 'Rate Limit Reached',
+                        message: `Anti-spam limit reached (${ANTI_SPAM_CONFIG.MAX_REQUESTS_PER_WINDOW} requests per 5 minutes). Please try again in ${waitLabel}.`,
+                    };
+                }
+
+                const dupLeft = (state.lastRequestTime + ANTI_SPAM_CONFIG.DUPLICATE_COOLDOWN_MS) - now;
+                if (state.lastRequestedUrl === normalizedUrl && dupLeft > 0 && AppState.lastScreenshotUrl) {
+                    return {
+                        ok: false,
+                        title: 'Duplicate Request',
+                        message: `You just captured this URL. Please wait ${Math.ceil(dupLeft / 1000)}s before re-capturing the exact same site.`,
+                    };
+                }
+
+                return { ok: true };
+            }
+
+            function recordScreenshotRequest(normalizedUrl) {
+                const state = getPrunedAntiSpamState();
+                const now = Date.now();
+                state.timestamps.push(now);
+                state.lastRequestTime = now;
+                state.lastRequestedUrl = normalizedUrl;
+                saveAntiSpamState(state);
+            }
+
+            function displayScreenshotBlob(blob, targetUrl) {
+                const imageUrl = URL.createObjectURL(blob);
+                const imgElement = document.createElement('img');
+                imgElement.src = imageUrl;
+                imgElement.alt = `Screenshot of ${targetUrl}`;
+
+                imgElement.onload = () => {
+                    DOMElements.screenshotDisplay.innerHTML = '';
+                    DOMElements.screenshotDisplay.appendChild(imgElement);
+                    DOMElements.screenshotDisplay.appendChild(DOMElements.fullscreenButton);
+                    DOMElements.downloadButton.disabled = false;
+                    DOMElements.fullscreenButton.classList.remove('hidden');
+
+                    if (AppState.lastScreenshotUrl && AppState.lastScreenshotUrl.startsWith('blob:')) {
+                        URL.revokeObjectURL(AppState.lastScreenshotUrl);
+                    }
+                    AppState.lastScreenshotUrl = imageUrl;
+                };
+
+                imgElement.onerror = () => {
+                    DOMElements.screenshotDisplay.innerHTML = '<span class="screenshot-placeholder text-red-500">Failed to load image.</span>';
+                    DOMElements.screenshotDisplay.appendChild(DOMElements.fullscreenButton);
+                    DOMElements.downloadButton.disabled = true;
+                    DOMElements.fullscreenButton.classList.add('hidden');
+                    URL.revokeObjectURL(imageUrl);
+                    AppState.lastScreenshotUrl = null;
+                    showAlert('The generated image could not be loaded.', 'Image Load Error');
+                };
+            }
+
+            async function clearSearch() {
+                DOMElements.urlInput.value = '';
+                AppState.lastUrl = '';
+                saveAppState();
+                syncUrlQueryParam('');
+                updateClearButtonVisibility();
+                await clearCachedScreenshot();
+
+                if (AppState.lastScreenshotUrl && AppState.lastScreenshotUrl.startsWith('blob:')) {
+                    URL.revokeObjectURL(AppState.lastScreenshotUrl);
+                }
+                AppState.lastScreenshotUrl = null;
+                DOMElements.screenshotDisplay.innerHTML = '<span class="screenshot-placeholder">Screenshot will appear here</span>';
+                DOMElements.screenshotDisplay.appendChild(DOMElements.fullscreenButton);
+                DOMElements.downloadButton.disabled = true;
+                DOMElements.fullscreenButton.classList.add('hidden');
+            }
+
+            function applyTheme(theme) {
+                AppState.theme = theme;
+                if (theme === 'dark') {
+                    DOMElements.html.classList.add('dark');
+                    DOMElements.themeToggle.querySelector('i').setAttribute('data-lucide', 'moon');
+                } else {
+                    DOMElements.html.classList.remove('dark');
+                    DOMElements.themeToggle.querySelector('i').setAttribute('data-lucide', 'sun');
+                }
+                lucide.createIcons({nodes: [DOMElements.themeToggle.querySelector('i')]});
+                saveAppState();
+            }
+
+            function normalizeUrl(url) {
+                if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                    return 'https://' + url;
+                }
+                if (url.startsWith('http://')) {
+                    return 'https://' + url.substring(7);
+                }
+                return url;
+            }
+
+            async function generateScreenshot() {
+                if (AppState.isGenerating) return;
+
+                const rawUrl = DOMElements.urlInput.value.trim();
+                if (rawUrl === '') {
+                    showAlert('Please enter a website URL.');
+                    return;
+                }
+
+                const validation = validateUrlForAbuse(rawUrl);
+                if (!validation.ok) {
+                    sounds.error.triggerAttackRelease('C3', '4n');
+                    showAlert(validation.message, 'Invalid URL');
+                    return;
+                }
+
+                const normalizedUrl = validation.normalizedUrl;
+                const spamCheck = checkAntiSpam(normalizedUrl);
+                if (!spamCheck.ok) {
+                    sounds.error.triggerAttackRelease('C3', '4n');
+                    showAlert(spamCheck.message, spamCheck.title);
+                    return;
+                }
+
+                // Persist current search URL immediately so even refreshing mid-request preserves it
+                AppState.lastUrl = rawUrl;
+                saveAppState();
+                syncUrlQueryParam(rawUrl);
+                updateClearButtonVisibility();
+
+                recordScreenshotRequest(normalizedUrl);
+
+                AppState.isGenerating = true;
+                DOMElements.generateButton.disabled = true;
+                DOMElements.generateButtonText.textContent = 'CAPTURING...';
+                DOMElements.downloadButton.disabled = true;
+                DOMElements.fullscreenButton.classList.add('hidden');
+                DOMElements.screenshotDisplay.innerHTML = '<div class="w-16 h-16 text-accent-primary mx-auto"><i data-lucide="loader" class="w-full h-full spinner"></i></div>';
+                lucide.createIcons({ nodes: [DOMElements.screenshotDisplay] });
+                openModal(DOMElements.progressModal);
+                sounds.generate.triggerAttackRelease('2n');
+
+                let resultBlob = null;
+
+                try {
+                    // Try Primary Free API (Microlink)
+                    const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(normalizedUrl)}&screenshot=true&meta=false`;
+                    const response = await fetch(apiUrl);
+
+                    if (!response.ok) {
+                        throw new Error(`Microlink API error! status: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+
+                    if (data.status === 'success' && data.data && data.data.screenshot && data.data.screenshot.url) {
+                        const rawImageUrl = data.data.screenshot.url;
+                        
+                        // Fetch the image specifically as a blob so it can be downloaded safely without Cross-Origin conflicts
+                        const imgResponse = await fetch(rawImageUrl);
+                        if (!imgResponse.ok) throw new Error('Failed to fetch primary image blob.');
+                        
+                        resultBlob = await imgResponse.blob();
+                    } else {
+                        throw new Error('API returned an unexpected response format.');
+                    }
+
+                } catch (error) {
+                    console.warn("Primary API failed, trying fallback...", error);
+                    try {
+                        // Fallback API (Thum.io)
+                        const fallbackApiUrl = `https://image.thum.io/get/width/1200/crop/1000/noanimate/${normalizedUrl}`;
+                        const imgResponse = await fetch(fallbackApiUrl);
+                        
+                        if (!imgResponse.ok) throw new Error(`Thum.io API error! status: ${imgResponse.status}`);
+                        
+                        resultBlob = await imgResponse.blob();
+                    } catch (fallbackError) {
+                        console.error("Fallback API also failed.", fallbackError);
+                        sounds.error.triggerAttackRelease('C3', '2n');
+                        showAlert(`Screenshot failed. Ensure the URL is correct, exists, and the website is public.`, 'Screenshot Failed');
+                    }
+                } finally {
+                    AppState.isGenerating = false;
+                    closeModal(DOMElements.progressModal);
+                    startCooldownTimer();
+                }
+
+                if (resultBlob) {
+                    sounds.success.triggerAttackRelease('C5', '4n');
+                    displayScreenshotBlob(resultBlob, normalizedUrl);
+                    await saveCachedScreenshot(normalizedUrl, resultBlob);
+                } else {
+                    DOMElements.screenshotDisplay.innerHTML = '<span class="screenshot-placeholder">Screenshot will appear here</span>';
+                    DOMElements.downloadButton.disabled = true;
+                    DOMElements.fullscreenButton.classList.add('hidden');
+                    AppState.lastScreenshotUrl = null;
+                }
+            }
+
+            function downloadImage() {
+                if (!AppState.lastScreenshotUrl) {
+                    showAlert('No screenshot to download.', 'Download Error');
+                    return;
+                }
+                const link = document.createElement('a');
+                link.href = AppState.lastScreenshotUrl;
+                link.download = `screenshot_${Date.now()}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            function openFullscreen() {
+                if (!AppState.lastScreenshotUrl) {
+                    showAlert('No screenshot to view fullscreen.', 'Fullscreen Error');
+                    return;
+                }
+                DOMElements.fullscreenImage.src = AppState.lastScreenshotUrl;
+                openModal(DOMElements.fullscreenOverlay);
+                AppState.zoomLevel = 1;
+                AppState.currentX = 0;
+                AppState.currentY = 0;
+                applyFullscreenTransform();
+            }
+
+            function closeFullscreen() {
+                closeModal(DOMElements.fullscreenOverlay);
+                DOMElements.fullscreenImage.src = '';
+            }
+
+            function applyFullscreenTransform() {
+                DOMElements.fullscreenImage.style.transform = `scale(${AppState.zoomLevel}) translate(${AppState.currentX}px, ${AppState.currentY}px)`;
+                DOMElements.fullscreenImage.style.cursor = AppState.zoomLevel > 1 ? 'grab' : 'default';
+            }
+
+            function zoom(factor) {
+                AppState.zoomLevel = Math.max(0.1, Math.min(AppState.zoomLevel * factor, 5));
+                applyFullscreenTransform();
+            }
+
+            function startPan(e) {
+                if (AppState.zoomLevel <= 1) return;
+                AppState.isDragging = true;
+                AppState.startX = e.clientX || e.touches[0].clientX;
+                AppState.startY = e.clientY || e.touches[0].clientY;
+                DOMElements.fullscreenImage.style.cursor = 'grabbing';
+            }
+
+            function doPan(e) {
+                if (!AppState.isDragging) return;
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                AppState.currentX += (clientX - AppState.startX) / AppState.zoomLevel;
+                AppState.currentY += (clientY - AppState.startY) / AppState.zoomLevel;
+                AppState.startX = clientX;
+                AppState.startY = clientY;
+                applyFullscreenTransform();
+            }
+
+            function endPan() {
+                AppState.isDragging = false;
+                DOMElements.fullscreenImage.style.cursor = AppState.zoomLevel > 1 ? 'grab' : 'default';
+            }
+
+            function setupEventListeners() {
+                DOMElements.urlInput.addEventListener('input', () => {
+                    AppState.lastUrl = DOMElements.urlInput.value.trim();
+                    saveAppState();
+                    syncUrlQueryParam(AppState.lastUrl);
+                    updateClearButtonVisibility();
+                });
+
+                DOMElements.urlInput.addEventListener('keydown', async (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (Tone.context.state !== 'running') await Tone.start();
+                        sounds.click.triggerAttackRelease("C2", "8n");
+                        generateScreenshot();
+                    }
+                });
+
+                DOMElements.clearUrlButton.addEventListener('click', () => {
+                    clearSearch();
+                });
+
+                DOMElements.generateButton.addEventListener('click', async () => {
+                    if (Tone.context.state !== 'running') await Tone.start();
+                    sounds.click.triggerAttackRelease("C2", "8n");
+                    generateScreenshot();
+                });
+
+                DOMElements.downloadButton.addEventListener('click', () => {
+                    if (Tone.context.state !== 'running') Tone.start();
+                    sounds.click.triggerAttackRelease("C3", "8n");
+                    downloadImage();
+                });
+
+                DOMElements.themeToggle.addEventListener('click', () => {
+                    if (Tone.context.state !== 'running') Tone.start();
+                    sounds.click.triggerAttackRelease("C5", "8n");
+                    applyTheme(AppState.theme === 'light' ? 'dark' : 'light');
+                });
+
+                DOMElements.customAlertOkBtn.addEventListener('click', () => closeModal(DOMElements.customAlertModal));
+
+                DOMElements.fullscreenButton.addEventListener('click', openFullscreen);
+                DOMElements.closeFullscreenBtn.addEventListener('click', closeFullscreen);
+                DOMElements.zoomInBtn.addEventListener('click', () => zoom(1.2));
+                DOMElements.zoomOutBtn.addEventListener('click', () => zoom(0.8));
+
+                DOMElements.fullscreenImage.addEventListener('mousedown', startPan);
+                DOMElements.fullscreenImage.addEventListener('mousemove', doPan);
+                DOMElements.fullscreenImage.addEventListener('mouseup', endPan);
+                DOMElements.fullscreenImage.addEventListener('mouseleave', endPan);
+
+                DOMElements.fullscreenImage.addEventListener('touchstart', startPan);
+                DOMElements.fullscreenImage.addEventListener('touchmove', doPan);
+                DOMElements.fullscreenImage.addEventListener('touchend', endPan);
+            }
+
+            async function init() {
+                loadAppState();
+                applyTheme(AppState.theme);
+
+                // Restore search URL from query parameter or localStorage
+                const urlParams = new URLSearchParams(window.location.search);
+                const queryUrl = urlParams.get('url');
+                const restoredUrl = (queryUrl !== null ? queryUrl : AppState.lastUrl).trim();
+
+                if (restoredUrl) {
+                    DOMElements.urlInput.value = restoredUrl;
+                    AppState.lastUrl = restoredUrl;
+                    saveAppState();
+                    syncUrlQueryParam(restoredUrl);
+
+                    const validation = validateUrlForAbuse(restoredUrl);
+                    const cached = await loadCachedScreenshot();
+                    if (cached && cached.blob && validation.ok && cached.url === validation.normalizedUrl) {
+                        displayScreenshotBlob(cached.blob, cached.url);
+                    }
+                }
+
+                updateClearButtonVisibility();
+                startCooldownTimer();
+                setupEventListeners();
+                lucide.createIcons();
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
