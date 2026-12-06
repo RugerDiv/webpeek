@@ -26,7 +26,7 @@ Open <http://localhost:8000> in a modern browser. Stop the server with `Ctrl+C`.
 
 ## Prompts
 
-See the project-specific [maintenance prompt](./PROMPT.md) and the [Ruger Prompt Collections index](https://github.com/RugerDiv/ruger-prompts-index).
+See the project-specific [maintenance prompt](./PROMPT.md) and the [Prompt Collections index](https://github.com/RugerDiv/prompt-collections).
 
 ## License
 
